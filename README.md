@@ -6,7 +6,7 @@ IoT system using Raspberry Pi + Sense HAT for data collection and a Flask dashbo
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-flask --app app.py run
+flask --app flask_app.py run
 
 
 ## Environment Variables
