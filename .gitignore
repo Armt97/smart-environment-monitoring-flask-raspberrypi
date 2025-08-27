@@ -1,0 +1,23 @@
+
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+ENV/
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+
+# Env & local data
+.env
+*.sqlite3
+
+# Node (if you add React later)
+node_modules/
+dist/
+build/

@@ -1,0 +1,190 @@
+<!-- 
+  Aroha Tawiri - 22013041
+  Smart Environment Monitoring Dashboard
+  Displays real-time sensor data and allows users to configure warning thresholds.
+-->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Environment Dashboard</title>
+  
+  <!-- Basic JavaScript password gate (local use only) -->
+  <script>
+    const password = "22013041"; // Using my own student ID number
+    const entered = prompt("Enter password to access the dashboard:");
+    
+    // After page loads, determine whether to show or hide dashboard content
+    window.addEventListener("DOMContentLoaded", function () {
+      const protectedContent = document.getElementById("protected");
+      const deniedMessage = document.getElementById("denied");
+
+      if (entered && entered.trim() === password) {
+        protectedContent.style.display = "block";
+        deniedMessage.style.display = "none";
+      } else {
+        protectedContent.style.display = "none";
+        deniedMessage.style.display = "block";
+      }
+    });
+  </script>
+</head>
+<body>
+  <!-- Shown if the password is incorrect -->
+  <div id="denied" style="display: none; color: red;">
+    <h1>Access Denied</h1>
+    <p>You are not authorised to view this dashboard.</p>
+  </div>
+
+  <!-- Main dashboard content (hidden by default until correct password entered) -->
+  <div id="protected" style="display: none;">
+    <h1>Smart Environment Monitoring</h1>
+    
+    <!-- Display current sensor readings -->
+    <p><strong>Last Updated:</strong> <span id="timestamp">Loading...</span></p>
+    <p><strong>Temperature:</strong> <span id="temperature">--</span></p>
+    <p><strong>Humidity:</strong> <span id="humidity">--</span></p>
+    <p><strong>Pressure:</strong> <span id="pressure">--</span></p>
+    
+    <!-- Display warning messages in red -->
+    <div id="warnings" style="color: red; font-weight: bold;"></div>
+    
+    <!-- Settings panel for custom threshold values -->
+    <h2>Adjust Warning Thresholds</h2>
+    <form id="threshold-form">
+      <label>Max Temperature (deg C): <input type="number" step="0.1" id="tempMax" value="40"></label><br>
+      <label>Min Temperature (deg C): <input type="number" step="0.1" id="tempMin" value="0"></label><br>
+      <label>Max Humidity (%): <input type="number" step="0.1" id="humidityMax" value="90"></label><br>
+      <label>Min Humidity (%): <input type="number" step="0.1" id="humidityMin" value="10"></label><br>
+      <label>Max Pressure (hPa): <input type="number" step="0.1" id="pressureMax" value="1030"></label><br>
+      <label>Min Pressure (hPa): <input type="number" step="0.1" id="pressureMin" value="970"></label><br>
+      <button type="submit">Save Thresholds</button>
+    </form>
+    
+    <!-- Confirmation message after saving thresholds -->
+    <p id="save-status" style="color: green;"></p>
+    
+    <!-- Include Chart.js library -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <canvas id="tempChart" width="600" height="300"></canvas>
+
+    <script>
+      // Fetch and display the latest environmental data
+      function updateData() {
+        fetch('/data')
+          .then(response => response.json())
+          .then(data => {
+            // Update real-time readings in the dashboard
+            document.getElementById('timestamp').textContent = data.timestamp;
+            document.getElementById('temperature').textContent = data.temperature + " deg C";
+            document.getElementById('humidity').textContent = data.humidity + " %";
+            document.getElementById('pressure').textContent = data.pressure + " hPa";
+            
+            // Display warnings if any exist
+            const warningBox = document.getElementById('warnings');
+            if (data.warnings && data.warnings.length > 0) {
+              warningBox.innerHTML = data.warnings.map(w => `<div>${w}</div>`).join('');
+            } else {
+              warningBox.innerHTML = '';  // Clear warnings if none
+            }
+          })
+          .catch(error => {
+            // Prevent the dashboard from crashing, show fallback text instead
+            console.error('Error fetching data:', error);
+            document.getElementById('timestamp').textContent = "Error fetching data";
+            document.getElementById('temperature').textContent = "Error loading data!";
+            document.getElementById('humidity').textContent = "--";
+            document.getElementById('pressure').textContent = "--";
+            document.getElementById('warnings').innerHTML = '';
+          });
+      }
+      
+      // Fetch and render the last 20 temperature readings as a line chart
+      function loadChartData() {
+        fetch('/history')
+          .then(response => response.json())
+          .then(data => {
+            const ctx = document.getElementById('tempChart').getContext('2d');
+            new Chart(ctx, {
+              type: 'line',
+              data: {
+                labels: data.labels,
+                datasets: [{
+                  label: 'Temperature (deg C)',
+                  data: data.values,
+                  borderColor: 'rgb(255, 99, 132)',
+                  fill: false
+                }]
+              },
+              options: {
+                responsive: true,
+                plugins: {
+                  legend: { position: 'top' },
+                  title: { display: true, text: 'Temperature History' }
+                },
+                scales: {
+                  x: { title: { display: true, text: 'Time' } },
+                  y: { title: { display: true, text: 'deg C' }, min: 0 }
+                }
+              }
+            });
+          });
+      }
+      
+      // Run on initial page load
+      window.onload = function() {
+        updateData();
+        setInterval(updateData, 5000); // Refresh current data every 5 seconds
+        loadChartData();
+      };
+
+      // Load threshold values and populate form
+      fetch('/get-thresholds')
+        .then(response => response.json())
+        .then(data => {
+          document.getElementById('tempMax').value = data.temperature.max;
+          document.getElementById('tempMin').value = data.temperature.min;
+          document.getElementById('humidityMax').value = data.humidity.max;
+          document.getElementById('humidityMin').value = data.humidity.min;
+          document.getElementById('pressureMax').value = data.pressure.max;
+          document.getElementById('pressureMin').value = data.pressure.min;
+        });
+      
+      // Save new threshold values to server on form submit
+      document.getElementById('threshold-form').addEventListener('submit', function(event) {
+        event.preventDefault();
+        const data = {
+          temperature: {
+            max: parseFloat(document.getElementById('tempMax').value),
+            min: parseFloat(document.getElementById('tempMin').value)
+          },
+          humidity: {
+            max: parseFloat(document.getElementById('humidityMax').value),
+            min: parseFloat(document.getElementById('humidityMin').value)
+          },
+          pressure: {
+            max: parseFloat(document.getElementById('pressureMax').value),
+            min: parseFloat(document.getElementById('pressureMin').value)
+          }
+        };
+
+        fetch('/save-thresholds', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        })
+        .then(response => response.json())
+        .then(result => {
+          if (result.success) {
+            document.getElementById('save-status').textContent = "Thresholds saved!";
+            setTimeout(() => {
+              document.getElementById('save-status').textContent = "";
+            }, 2000);
+          }
+        });
+      });
+    </script>
+  </div> <!-- End of #protected -->
+</body>
+</html>
